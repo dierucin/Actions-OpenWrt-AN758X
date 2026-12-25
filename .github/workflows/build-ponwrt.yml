@@ -853,25 +853,32 @@ jobs:
         continue-on-error: true
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          UPSTREAM_CACHE_REPO: ztb666ai/Actions-OpenWrt-AN758X
         run: |
           cd "$BUILD_ROOT/openwrt"
 
           CACHE_KEY="${{ steps.cache-key.outputs.CACHE_KEY }}"
           ASSET_NAME="${CACHE_KEY}.tzst"
+          CACHE_REPO="$GITHUB_REPOSITORY"
 
           if ! gh release view toolchain-cache --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "restored=false" >> "$GITHUB_OUTPUT"
-            echo "toolchain-cache Release 不存在，首次运行"
-            exit 0
+            if gh release view toolchain-cache --repo "$UPSTREAM_CACHE_REPO" >/dev/null 2>&1; then
+              CACHE_REPO="$UPSTREAM_CACHE_REPO"
+              echo "本 fork 无缓存，尝试复用上游工具链: $CACHE_REPO"
+            else
+              echo "restored=false" >> "$GITHUB_OUTPUT"
+              echo "toolchain-cache Release 不存在，首次运行"
+              exit 0
+            fi
           fi
 
           # tzst 需要 unzstd；runner 未预装时先装，避免「假命中」后解压失败
           which unzstd >/dev/null 2>&1 || sudo -E apt-get -yqq install zstd >/dev/null 2>&1 || true
 
-          if gh release view toolchain-cache --repo "$GITHUB_REPOSITORY" \
+          if gh release view toolchain-cache --repo "$CACHE_REPO" \
                --json assets -q '.assets[].name' 2>/dev/null | grep -qx "$ASSET_NAME"; then
-            echo "从 Release 下载工具链: $ASSET_NAME"
-            gh release download toolchain-cache --repo "$GITHUB_REPOSITORY" -p "$ASSET_NAME" -D .
+            echo "从 Release 下载工具链: $ASSET_NAME ($CACHE_REPO)"
+            gh release download toolchain-cache --repo "$CACHE_REPO" -p "$ASSET_NAME" -D .
             tar -I unzstd -xf "$ASSET_NAME" || tar -xf "$ASSET_NAME"
             rm -f "$ASSET_NAME"
             echo "restored=true" >> "$GITHUB_OUTPUT"
