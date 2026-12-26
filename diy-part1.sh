@@ -308,6 +308,8 @@ readonly HONK_REPO="6106757-lab/honk-inbound"
 HONK_DIR="$PKG_DIR/honk"
 HONK_OUT="$HONK_DIR/files/honk-core.bin"
 
+PROXY_INPUT_NORM="$(printf '%s' "${PROXY_INPUT:-}" | tr '[:upper:]' '[:lower:]' | xargs)"
+
 # --- 1. 推断固件目标架构 + 内核版本 ---
 HONK_ARCH="$(detect_target_arch)"
 case "$HONK_ARCH" in
@@ -319,7 +321,9 @@ KVER="$(detect_target_kver)"
 # 版本缓存标记按架构命名，避免同仓库出多架构固件时缓存互相污染
 HONK_VER_FILE="$HONK_DIR/files/.honk-version-${HONK_ARCH}"
 
-if [ -s "$HONK_OUT" ] && [ -f "$HONK_VER_FILE" ]; then
+if [ "${GITHUB_ACTIONS:-}" = "true" ] && [ -z "$PROXY_INPUT_NORM" ]; then
+    log "  ⊘ 代理变体为空（bare）：跳过无用的 honk-core 预放"
+elif [ -s "$HONK_OUT" ] && [ -f "$HONK_VER_FILE" ]; then
     log "  ↷ honk-core.bin 已存在（缓存版本 $(cat "$HONK_VER_FILE")），跳过查询与下载"
     HONK_TAG="$(cat "$HONK_VER_FILE")"
 else
