@@ -452,6 +452,13 @@ jobs:
           sed -i -E 's|^src-git[[:space:]]+packages[[:space:]]+https://github.com/immortalwrt/packages.git.*|src-git packages https://github.com/immortalwrt/packages.git^54a8cd9fc5496dc330ee8c080c486e6cb498d229|' feeds.conf.default
           grep '^src-git packages' feeds.conf.default
           ./scripts/feeds update -a
+          # The pinned packages snapshot predates a currently-required rtp2httpd package.
+          # Restore only that package directory from current upstream before feed indexing.
+          if [ ! -d feeds/packages/net/rtp2httpd ]; then
+            git -C feeds/packages fetch --depth=1 origin master
+            git -C feeds/packages checkout FETCH_HEAD -- net/rtp2httpd
+          fi
+          test -f feeds/packages/net/rtp2httpd/Makefile
           ./scripts/feeds install -a
           # replace the openclash with latest version
           #rm -rf feeds/luci/applications/luci-app-openclash
