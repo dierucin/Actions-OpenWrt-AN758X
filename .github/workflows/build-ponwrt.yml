@@ -445,6 +445,12 @@ jobs:
           if [ -n "${FEEDS_CONF}" ] && [ -e "$GITHUB_WORKSPACE/${FEEDS_CONF}" ]; then
             cp "$GITHUB_WORKSPACE/${FEEDS_CONF}" feeds.conf.default
           fi
+          # Fork build compatibility pin (2026-12-25):
+          # immortalwrt/packages removed feed rust/host + rust-package.mk on 2026-12-20,
+          # while this source snapshot and airoha-pon{ctl,daemons} still depend on them.
+          # Pin packages to the last commit before that removal; no firmware config changes.
+          sed -i -E 's|^src-git[[:space:]]+packages[[:space:]]+https://github.com/immortalwrt/packages.git.*|src-git packages https://github.com/immortalwrt/packages.git^54a8cd9fc5496dc330ee8c080c486e6cb498d229|' feeds.conf.default
+          grep '^src-git packages' feeds.conf.default
           ./scripts/feeds update -a
           ./scripts/feeds install -a
           # replace the openclash with latest version
